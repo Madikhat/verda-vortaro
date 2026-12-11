@@ -21,6 +21,9 @@ window.addEventListener('hashchange', render);
 document.addEventListener('click', ev => {
   const b = ev.target.closest('button,[data-say],[data-word],[data-cor],[data-ln],[data-tw],a[data-locked]'); if (!b) { if (ev.target.id === 'modal') closeModal(); return; }
   const d = b.dataset;
+  const rs = ev.target.closest('[data-remindset]'); if (rs && P()) { if (!P().set.remind) { P().set.remind = $('#s-remind')?.value || '19:00'; saveDB(); } return; }
+  if (d.gotoremind !== undefined) { ev.preventDefault(); go('settings'); setTimeout(() => $('#remind')?.scrollIntoView({behavior: 'smooth'}), 60); return; }
+  if (d.hideremindhint !== undefined) { P().set.noRemindHint = true; saveDB(); render(); return; }
   if (d.say !== undefined) { ev.preventDefault(); ev.stopPropagation(); say(d.say); return; }
   if (EX && exClick(b)) return;
   if (d.locked !== undefined) { ev.preventDefault(); toast('Сначала пройдите предыдущий урок (или откройте все уроки в настройках)'); return; }
@@ -98,6 +101,8 @@ document.addEventListener('change', ev => { const t = ev.target, p = P();
   if (t.id === 'dl') { DF.l = t.value; DF.n = 120; dictList(); } if (t.id === 'dt') { DF.t = t.value; DF.n = 120; dictList(); } if (t.id === 'ds') { DF.st = t.value; dictList(); }
   if (['bPre', 'bSuf', 'bEnd'].includes(t.id)) buildOut();
   if (t.id === 's-new') { p.set.newPer = +t.value; saveDB(); } if (t.id === 's-goal') { p.set.goal = +t.value; saveDB(); } if (t.id === 's-unlock') { p.set.unlockAll = t.checked; saveDB(); }
+  if (t.id === 's-remind') { p.set.remind = t.value; saveDB(); render(); $('#remind')?.scrollIntoView(); toast(`Время занятий: ${t.value}. Теперь добавьте напоминание в календарь.`); }
+  if (t.id === 's-banner') { p.set.banner = t.checked; saveDB(); }
   if (t.id === 's-import' && t.files[0]) { const fr = new FileReader(); fr.onload = () => { try { const d = JSON.parse(fr.result); if (!Array.isArray(d.profiles)) throw 0;
       let n = 0; d.profiles.forEach(np => { const i = DB.profiles.findIndex(x => x.id === np.id); if (i >= 0) DB.profiles[i] = np; else DB.profiles.push(np); n++; });
       if (!P()) DB.cur = DB.profiles[0].id; saveDB(); addCustomToMap(P()); toast(`Восстановлено профилей: ${n}`); render(); } catch (x) { toast('Это не файл копии Verda Vortaro'); } }; fr.readAsText(t.files[0]); }

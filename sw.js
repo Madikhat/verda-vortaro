@@ -1,5 +1,5 @@
 /* Офлайн-режим: файлы приложения кешируются; при наличии сети берётся свежая версия */
-const CACHE = 'verda-vortaro-v2';
+const CACHE = 'verda-vortaro-v3';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/core.js', 'js/ex.js', 'js/views.js', 'js/app.js',
   'data/vocab1.js', 'data/vocab2.js', 'data/vocab3.js', 'data/vocab4.js', 'data/vocab5.js', 'data/grammar.js', 'data/affixes.js',
   'data/lessons1.js', 'data/lessons2.js', 'data/lessons3.js', 'data/lessons4.js', 'data/lessons5.js', 'data/lessons6.js', 'data/reading.js', 'data/dialogs.js',

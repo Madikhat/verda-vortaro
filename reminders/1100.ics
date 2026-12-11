@@ -1,0 +1,21 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Verda Vortaro//RU
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+BEGIN:VEVENT
+UID:verda-vortaro-daily-1100@madikhat.github.io
+DTSTAMP:20261212T000000Z
+DTSTART:20261212T110000
+DURATION:PT20M
+RRULE:FREQ=DAILY
+SUMMARY:Эсперанто: 20 минут в Verda Vortaro
+DESCRIPTION:Повторите слова\, пройдите урок и скажите пару фраз вслух. https://madikhat.github.io/verda-vortaro/
+URL:https://madikhat.github.io/verda-vortaro/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Пора заниматься эсперанто!
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

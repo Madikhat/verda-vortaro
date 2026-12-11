@@ -25,7 +25,8 @@ V.home = () => {
   const mine = Object.values(p.cards), lrn = mine.filter(c => c.s === 'l').length, kn = mine.filter(c => c.s === 'k').length;
   const dueN = q.learnDue.length + Math.min(q.fresh.length, q.newLeft);
   const tile = (h, i, t, s, badge = '', cls = '') => `<a class="tile ${cls}" href="#${h}"><span class="ic">${ic(i)}</span><b>${t}</b><span>${s}</span>${badge ? `<span class="badge${badge.c || ''}" style="position:absolute;top:12px;right:12px">${badge.t}</span>` : ''}</a>`;
-  return `<div class="hero"><svg class="star" viewBox="0 0 24 24">${ICON.star}</svg>
+  return `${remindBanner(p)}${!p.set.remind && !p.set.noRemindHint ? `<div class="card" style="display:flex;gap:12px;align-items:center;margin-bottom:12px"><span style="font-size:24px" aria-hidden="true">⏰</span><span style="flex:1">Настройте ежедневное напоминание — так проще не бросить.</span><a href="#settings"><button class="sm" tabindex="-1" data-gotoremind>Настроить</button></a><button class="ghost sm" data-hideremindhint aria-label="Скрыть">✕</button></div>` : ''}
+  <div class="hero"><svg class="star" viewBox="0 0 24 24">${ICON.star}</svg>
     <div><h1>Saluton, ${esc(p.name)}!</h1>
     <p class="sub">${next ? `Следующий урок: <b>${esc(next.title)}</b>` : 'Все уроки пройдены — повторяйте слова и делайте упражнения.'}</p>
     <div class="row">${next ? `<a href="#lesson/${next.id}"><button class="pri">${p.lessons[next.id] ? 'Продолжить урок' : 'Начать урок'}</button></a>` : ''}${dueN ? `<a href="#learn"><button style="background:rgba(255,255,255,.18);color:#fff">Слова: ${dueN}</button></a>` : ''}</div></div>
@@ -43,7 +44,7 @@ V.home = () => {
    ${tile('pron', 'pron', 'Произношение', 'Алфавит, звуки и ударение')}
    ${tile('read', 'read', 'Чтение', `${(window.READING || []).length} текстов A1–B1: нажмите на слово — увидите перевод`)}
    ${tile('progress', 'progress', 'Прогресс', 'Статистика, серии, достижения')}
-   ${tile('settings', 'set', 'Профили и настройки', 'Участники, цели, резервная копия')}
+   ${tile('settings', 'set', 'Профили и настройки', `Участники, цели, напоминания${p.set.remind ? ' (' + p.set.remind + ')' : ''}, резервная копия`)}
   </div>`;
 };
 
@@ -354,6 +355,33 @@ V.progress = () => {
    ${DB.profiles.length > 1 ? `<h2>Участники на этом устройстве</h2><div class="wl">${DB.profiles.map(x => `<div class="w"><b>${esc(x.name)}</b><span class="ru">${x.xp} XP · ${Object.values(x.cards).filter(c => c.s === 'k').length} слов выучено · ${Object.values(x.lessons).filter(l => l.done).length} уроков</span><span></span></div>`).join('')}</div>` : ''}`;
 };
 
+/* ---------- напоминания ----------
+   Push-уведомления без сервера невозможны, поэтому напоминание ставится в календарь телефона
+   (файлы reminders/HHMM.ics или ссылка Google Календаря), а в приложении — баннер «Пора заниматься». */
+const TIMES = Array.from({length: 36}, (_, i) => `${String(6 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
+function gcalLink(t) { const d = new Date(), ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`, [h, m] = t.split(':').map(Number);
+  const end = new Date(2000, 0, 1, h, m + 20), e = `${String(end.getHours()).padStart(2, '0')}${String(end.getMinutes()).padStart(2, '0')}`;
+  return 'https://calendar.google.com/calendar/render?' + new URLSearchParams({action: 'TEMPLATE', text: 'Эсперанто: 20 минут в Verda Vortaro', details: 'Повторите слова, пройдите урок и скажите пару фраз вслух. ' + location.origin + location.pathname,
+    dates: `${ymd}T${t.replace(':', '')}00/${ymd}T${e}00`, recur: 'RRULE:FREQ=DAILY'}).toString(); }
+function remindHtml(p) {
+  const t = p.set.remind || '19:00';
+  return `<p class="sub">Телефон будет каждый день напоминать о занятии. Выберите время и добавьте напоминание в календарь — один раз, дальше оно повторяется само.</p>
+   <div class="form"><label>Время занятия<select id="s-remind">${TIMES.map(x => `<option ${x === t ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+   <div class="row"><a href="reminders/${t.replace(':', '')}.ics" target="_blank" rel="noopener" data-remindset><button class="pri" tabindex="-1">Добавить в календарь iPhone</button></a>
+   <a href="${esc(gcalLink(t))}" target="_blank" rel="noopener" data-remindset><button class="ghost" tabindex="-1">Google Календарь (Android)</button></a></div>
+   <label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="s-banner" style="width:22px;height:22px" ${p.set.banner !== false ? 'checked' : ''}> Показывать в приложении «Пора заниматься», если цель дня не выполнена</label></div>
+   <div class="th"><p><b>iPhone:</b> нажмите кнопку → откроется событие «Эсперанто: 20 минут» → «Добавить в календарь». Если в установленном приложении ничего не происходит, откройте сайт в Safari и нажмите кнопку там.</p>
+   <p><b>Android:</b> кнопка «Google Календарь» → «Сохранить». Уведомление придёт в выбранное время каждый день.</p>
+   <p class="sub">Чтобы изменить время, удалите старое событие в календаре и добавьте новое.</p></div>`;
+}
+function remindBanner(p) {
+  if (!p.set.remind || p.set.banner === false) return '';
+  const [h, m] = p.set.remind.split(':').map(Number), now = new Date(), d = p.days[today()] || 0;
+  if (now.getHours() * 60 + now.getMinutes() < h * 60 + m || d >= p.set.goal) return '';
+  return `<div class="card" style="display:flex;gap:12px;align-items:center;margin-bottom:12px;border:2px solid var(--acc)"><span style="font-size:26px" aria-hidden="true">⏰</span>
+    <span style="flex:1"><b>Пора заниматься!</b><br><span class="sub" style="margin:0">Сегодня ${d} из ${p.set.goal} XP${streak() ? ` · не прервите серию: ${streak()} дн.` : ''}</span></span><a href="#learn"><button class="pri sm" tabindex="-1">Начать</button></a></div>`;
+}
+
 /* ---------- настройки ---------- */
 V.settings = () => {
   const p = P();
@@ -365,6 +393,7 @@ V.settings = () => {
    <label>Новых слов в день<select id="s-new">${[5, 10, 15, 20, 30].map(n => `<option ${p.set.newPer == n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
    <label>Цель на день (XP)<select id="s-goal">${[20, 50, 100, 150].map(n => `<option ${p.set.goal == n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
    <label style="flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="s-unlock" style="width:22px;height:22px" ${p.set.unlockAll ? 'checked' : ''}> Открыть все уроки сразу</label></div>
+   <h2 id="remind">Напоминания о занятиях</h2>${remindHtml(p)}
    <h2>Резервная копия</h2><p class="sub">Данные хранятся только в этом браузере. Сохраните копию в файл, чтобы перенести прогресс на другое устройство или не потерять его.</p>
    <div class="row"><button class="pri" data-export>Скачать копию</button><label class="ghost" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:12px;cursor:pointer">Загрузить из файла<input type="file" id="s-import" accept=".json,application/json" style="display:none"></label></div>
    <h2>Установка на телефон</h2><div class="th"><p><b>Android (Chrome):</b> меню ⋮ → «Установить приложение» или «Добавить на главный экран».</p><p><b>iPhone (Safari):</b> кнопка «Поделиться» → «На экран Домой».</p><p>После установки приложение работает без интернета.</p></div>
