@@ -19,7 +19,7 @@ function tabbar(r) { $('#tabbar').innerHTML = TABS.map(([h, i, t]) => `<a href="
 window.addEventListener('hashchange', render);
 
 document.addEventListener('click', ev => {
-  const b = ev.target.closest('button,[data-say],[data-word],[data-cor],[data-ln],a[data-locked]'); if (!b) { if (ev.target.id === 'modal') closeModal(); return; }
+  const b = ev.target.closest('button,[data-say],[data-word],[data-cor],[data-ln],[data-tw],a[data-locked]'); if (!b) { if (ev.target.id === 'modal') closeModal(); return; }
   const d = b.dataset;
   if (d.say !== undefined) { ev.preventDefault(); ev.stopPropagation(); say(d.say); return; }
   if (EX && exClick(b)) return;
@@ -40,7 +40,19 @@ document.addEventListener('click', ev => {
   if (d.lessonRun) return lessonRun(d.lessonRun);
   if (d.lessonAddwords) { const L = LESSONS.find(x => x.id === d.lessonAddwords); L.words.forEach(([eo]) => addCard(key(eo))); saveDB(); toast(`Слова урока добавлены в тренажёр (${L.words.length})`); return; }
   if (d.role !== undefined) { if (location.hash.startsWith('#talk')) TK.role = d.role; else LS.role = d.role; render(); if (LS.id && !location.hash.startsWith('#talk')) { LS.step = 3; render(); } return; }
-  if (d.playall !== undefined) { const lines = $$('.ln .eo').map(x => x.textContent); let i = 0; const nextL = () => { if (i >= lines.length || !canSpeak()) return; const u = new SpeechSynthesisUtterance(voiceKind === 'pl' ? toPl(lines[i]) : lines[i]); u.voice = voice; u.lang = voice.lang; u.rate = .85; u.onend = () => { i++; setTimeout(nextL, 450); }; speechSynthesis.speak(u); }; if (!canSpeak()) return toast('На этом устройстве нет голоса для озвучки'); speechSynthesis.cancel(); nextL(); return; }
+  if (d.playall !== undefined) return speakSeq($$('.ln .eo').map(x => x.textContent));
+  if (d.scrollto) { document.getElementById(d.scrollto)?.scrollIntoView({behavior: 'smooth'}); return; }
+  /* чтение */
+  if (d.tw) { $$('.tw.on').forEach(x => x.classList.remove('on')); b.classList.add('on'); twPopup(d.tw); return; }
+  if (d.twclose !== undefined) { $('#twpop').innerHTML = ''; $$('.tw.on').forEach(x => x.classList.remove('on')); return; }
+  if (d.readaloud !== undefined) return speakSeq($$('.reading p').map(x => x.textContent));
+  if (d.showgloss !== undefined) { const g = $('#gloss'); g.style.display = g.style.display === 'none' ? '' : 'none'; return; }
+  if (d.glossadd) { const r = READING.find(x => x.id === d.glossadd); let n = 0; r.gloss.forEach(([eo, ru]) => { const k = key(eo); if (!card(k)) { if (W(k)) addCard(k); else addCustom(eo, ru); n++; } }); saveDB(); toast(`Добавлено в тренажёр: ${n}`); return; }
+  if (d.readquiz) { const r = READING.find(x => x.id === d.readquiz); exitTo = () => go('read/' + r.id);
+    runEx(r.q, {onAnswer: (e, q) => addXP(q ? 1 : 0), onDone: res => { const pct = res.total ? Math.round(res.right / res.total * 100) : 0, p = P(); p.reading = p.reading || {}; const s = p.reading[r.id] || {};
+      if (!s.done) addXP(5); p.reading[r.id] = {done: true, best: Math.max(s.best || 0, pct)}; saveDB(); exitTo = null;
+      $('#main').innerHTML = `<div class="ex" style="text-align:center;justify-content:center"><div class="big">${pct}%</div><h1>${pct >= 70 ? 'Bonege!' : 'Перечитайте текст'}</h1><p class="sub">Правильно ${res.right} из ${res.total}.</p><div class="row" style="justify-content:center"><a href="#read/${r.id}"><button class="ghost">К тексту</button></a><a href="#read"><button class="pri">Все тексты</button></a></div></div>`; }}); return; }
+  if (d.phrases) { const S = DIALOGS.find(x => x.id === d.phrases); let n = 0; S.phrases.forEach(([eo, ru]) => { const r = addCustom(eo.replace(/…/g, '').trim(), ru); if (r === 'ok' || r === 'exists') n++; }); saveDB(); toast(`Фраз в тренажёре: ${n}`); return; }
   /* грамматика */
   if (d.gquiz) { const g = GRAMMAR.find(x => x.id === d.gquiz); exitTo = () => go('grammar/' + g.id);
     runEx(g.quiz, {onAnswer: (e, q) => addXP(q ? 1 : 0), onDone: res => { const pct = res.total ? Math.round(res.right / res.total * 100) : 0; const p = P(); p.grammar[g.id] = Math.max(p.grammar[g.id] || 0, pct); if (pct >= 70) addXP(5); saveDB(); exitTo = null;
@@ -68,6 +80,8 @@ document.addEventListener('click', ev => {
   if (d.export !== undefined) { const blob = new Blob([JSON.stringify({app: 'verda-vortaro', v: 2, at: Date.now(), profiles: DB.profiles}, null, 1)], {type: 'application/json'});
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `verda-vortaro-${today()}.json`; document.body.appendChild(a); a.click(); a.remove(); toast('Файл копии сохранён'); return; }
 });
+function speakSeq(lines) { if (!canSpeak()) return toast('На этом устройстве нет голоса для озвучки'); speechSynthesis.cancel(); let i = 0;
+  const nextL = () => { if (i >= lines.length) return; const u = new SpeechSynthesisUtterance(voiceKind === 'pl' ? toPl(lines[i]) : lines[i]); u.voice = voice; u.lang = voice.lang; u.rate = .85; u.onend = () => { i++; setTimeout(nextL, 450); }; speechSynthesis.speak(u); }; nextL(); }
 function refresh(k) { if (location.hash.startsWith('#dict')) dictList(); else if (!$('#modal')) render(); if ($('#modal') && k) wordModal(k); }
 
 document.addEventListener('submit', ev => {

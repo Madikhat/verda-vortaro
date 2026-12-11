@@ -125,6 +125,10 @@ th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-ali
 .ln.b{align-self:flex-end;background:var(--g2);border-radius:16px 16px 4px 16px}
 .ln small{color:var(--mute)}.ln .eo{font-weight:500}.ln.hid .eo{filter:blur(6px);cursor:pointer}.ln.hid small{visibility:hidden}
 .who-l{font-size:12px;font-weight:700;color:var(--g)}
+button>svg{width:18px;height:18px;flex:none;vertical-align:-3px;margin-right:4px}
+#twpop{position:sticky;bottom:calc(66px + env(safe-area-inset-bottom));z-index:4}
+/* чтение */
+.tw{cursor:pointer;border-radius:5px;padding:0 1px}.tw:hover{background:var(--g2)}.tw.on{background:var(--acc);color:#14201a}
 /* алфавит */
 .abc{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .abc button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;height:auto;padding:10px 12px;background:var(--card);border:1px solid var(--line);gap:2px}

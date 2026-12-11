@@ -38,7 +38,7 @@ function loadDB() {
 }
 function saveDB() { try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { toast('Не удалось сохранить: память браузера недоступна'); } }
 function newProfile(name) {
-  return {id: uid(), name, created: Date.now(), cards: {}, custom: [], lessons: {}, grammar: {}, days: {}, xp: 0,
+  return {id: uid(), name, created: Date.now(), cards: {}, custom: [], lessons: {}, grammar: {}, reading: {}, days: {}, xp: 0,
     set: {newPer: 10, goal: 50, mode: 'auto', unlockAll: false}};
 }
 const P = () => DB.profiles.find(p => p.id === DB.cur);
@@ -55,9 +55,22 @@ const key = eo => normEo(eo);
 function buildVocab() {
   VOC = []; VMAP = new Map();
   const add = (w, src) => { const k = key(w.eo); if (!k || VMAP.has(k)) return; const e = {eo: w.eo, ru: w.ru, r: w.r || '', l: w.l || 1, t: w.t || 'lesson', ex: w.ex || '', src}; VOC.push(e); VMAP.set(k, e); };
-  [window.VOCAB_1, window.VOCAB_2, window.VOCAB_3].forEach(v => (v || []).forEach(w => add(w, 'base')));
-  LESSONS = [...(window.LESSONS_1 || []), ...(window.LESSONS_2 || [])];
-  LESSONS.forEach(L => (L.words || []).forEach(([eo, ru]) => add({eo, ru, l: L.id.startsWith('a1') ? 1 : 2, t: 'lesson'}, 'lesson')));
+  [window.VOCAB_1, window.VOCAB_2, window.VOCAB_3, window.VOCAB_4, window.VOCAB_5].forEach(v => (v || []).forEach(w => add(w, 'base')));
+  LESSONS = [1, 2, 3, 4, 5, 6].flatMap(i => window['LESSONS_' + i] || []);
+  LESSONS.forEach(L => (L.words || []).forEach(([eo, ru]) => add({eo, ru, l: lessonLevel(L), t: 'lesson'}, 'lesson')));
+}
+const lessonLevel = L => L.id.startsWith('a1') ? 1 : L.id.startsWith('a2') ? 2 : 3;
+const LEVEL_NAME = {1: 'A1 — начальный', 2: 'A2 — базовый', 3: 'B1 — средний'};
+/* поиск слова в тексте по любой грамматической форме: hundojn → hundo, legis → legi, leganta → legi */
+function lookup(tok, gloss) {
+  const t = normEo(tok).replace(/\s/g, ''); if (!t) return null;
+  const tries = [t], b = t.replace(/j?n$|j$/, ''); tries.push(b);
+  let m = b.match(/^(.*?)(as|is|os|us|u)$/); if (m) tries.push(m[1] + 'i');
+  m = b.match(/^(.*?)(ant|int|ont|at|it|ot)(a|o|e)$/); if (m) tries.push(m[1] + 'i');
+  m = b.match(/^(.*?)(ante|inte|onte)$/); if (m) tries.push(m[1] + 'i');
+  m = b.match(/^(.*)[oaeiu]$/); if (m) ['o', 'a', 'i', 'e'].forEach(e => tries.push(m[1] + e));
+  for (const x of tries) { const g = (gloss || []).find(([eo]) => normEo(eo) === x); if (g) return {eo: g[0], ru: g[1], k: key(g[0])}; const w = W(x); if (w) return {eo: w.eo, ru: w.ru, k: key(w.eo)}; }
+  return null;
 }
 function addCustomToMap(p) { VOC = VOC.filter(w => w.src !== 'custom'); for (const [k, w] of [...VMAP]) if (w.src === 'custom') VMAP.delete(k);
   (p?.custom || []).forEach(w => { const k = key(w.eo); if (!VMAP.has(k)) { const e = {...w, l: w.l || 1, t: 'custom', src: 'custom'}; VOC.push(e); VMAP.set(k, e); } }); }

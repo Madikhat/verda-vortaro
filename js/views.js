@@ -41,7 +41,7 @@ V.home = () => {
    ${tile('ex', 'ex', 'Упражнения', 'Спряжение, числа, коррелятивы, предложения')}
    ${tile('talk', 'talk', 'Диалоги', 'Разговор по ролям — вдвоём или с озвучкой')}
    ${tile('pron', 'pron', 'Произношение', 'Алфавит, звуки и ударение')}
-   ${tile('home', 'read', 'Чтение', 'Тексты по уровням — в следующем обновлении', {t: 'скоро', c: ' m'}, 'soon')}
+   ${tile('read', 'read', 'Чтение', `${(window.READING || []).length} текстов A1–B1: нажмите на слово — увидите перевод`)}
    ${tile('progress', 'progress', 'Прогресс', 'Статистика, серии, достижения')}
    ${tile('settings', 'set', 'Профили и настройки', 'Участники, цели, резервная копия')}
   </div>`;
@@ -53,11 +53,14 @@ function lessonOpen(L) { const p = P(); if (p.set.unlockAll) return true; const 
 V.course = () => {
   const p = P(), mods = [...new Set(LESSONS.map(L => L.mod))], nx = nextLesson();
   if (!LESSONS.length) return head('Курс') + '<div class="empty">Уроки не загрузились.</div>';
-  return head('Курс эсперанто', `Уровень A1 · ${LESSONS.length} уроков. Каждый урок: правило → слова → фразы → диалог → упражнения. Урок засчитан при 60% верных ответов, его слова попадают в ваш тренажёр.`) +
-    mods.map(m => `<div class="mod"><h2>${esc(m)}</h2>${LESSONS.filter(L => L.mod === m).map(L => { const s = p.lessons[L.id], i = LESSONS.indexOf(L) + 1, open = lessonOpen(L);
+  const lvls = [...new Set(LESSONS.map(lessonLevel))];
+  return head('Курс эсперанто', `${lvls.map(l => LVL[l]).join(' → ')} · ${LESSONS.length} уроков. Каждый урок: правило → слова → фразы → диалог → упражнения. Урок засчитан при 60% верных ответов, его слова попадают в ваш тренажёр.`) +
+    `<div class="row" style="margin-bottom:6px">${lvls.map(l => { const ls = LESSONS.filter(L => lessonLevel(L) === l), d = ls.filter(L => p.lessons[L.id]?.done).length; return `<button class="sm${d === ls.length ? ' pri' : ''}" data-scrollto="lvl-${l}">${LVL[l]}: ${d}/${ls.length}</button>`; }).join('')}</div>` +
+    mods.map((m, mi) => { const L0 = LESSONS.find(L => L.mod === m), lv = lessonLevel(L0), first = mods.findIndex(x => lessonLevel(LESSONS.find(L => L.mod === x)) === lv) === mi;
+      return `${first ? `<h2 id="lvl-${lv}" style="margin-top:30px;font-size:24px;color:var(--g)">${LEVEL_NAME[lv]}</h2>` : ''}<div class="mod"><h2>${esc(m)}</h2>${LESSONS.filter(L => L.mod === m).map(L => { const s = p.lessons[L.id], i = LESSONS.indexOf(L) + 1, open = lessonOpen(L);
       return `<a class="les ${s?.done ? 'done' : ''} ${L === nx ? 'next' : ''}" href="${open ? '#lesson/' + L.id : '#course'}" ${open ? '' : 'data-locked'}><span class="n">${s?.done ? '✓' : i}</span>
-        <span><b>${esc(L.title)}</b><small>${esc(L.goal || '')}</small></span><span>${s?.done ? `<span class="badge g">${s.best}%</span>` : open ? (L === nx ? '<span class="badge">дальше</span>' : '') : '<span class="badge m">закрыт</span>'}</span></a>`; }).join('')}</div>`).join('') +
-    `<p class="sub" style="margin-top:18px">Уровни A2 и B1 появятся в следующем обновлении.</p>`;
+        <span><b>${esc(L.title)}</b><small>${esc(L.goal || '')}</small></span><span>${s?.done ? `<span class="badge g">${s.best}%</span>` : open ? (L === nx ? '<span class="badge">дальше</span>' : '') : '<span class="badge m">закрыт</span>'}</span></a>`; }).join('')}</div>`; }).join('') +
+    `<p class="sub" style="margin-top:18px">Уже знаете начальный уровень? Откройте все уроки в «Профили и настройки».</p>`;
 };
 let LS = {step: 0};
 V.lesson = id => {
@@ -283,13 +286,42 @@ function trainerRun(id) {
 
 /* ---------- диалоги ---------- */
 V.talk = id => {
-  const ds = LESSONS.filter(L => L.dialog);
-  if (id) { const L = LESSONS.find(x => x.id === id); return `<p class="sub" style="margin:0"><a href="#talk">← Диалоги</a></p>${head(L.dialog.title || L.title, `Из урока «${esc(L.title)}»`)}${dialogHtml(L.dialog, TK.role || '')}`; }
-  return head('Диалоги', 'Разыграйте диалог по ролям: вдвоём с братом (каждый берёт роль) или в одиночку — реплики собеседника озвучиваются. Свои реплики говорите вслух.') +
-    `<div class="wl">${ds.map(L => `<a class="les" href="#talk/${L.id}"><span class="n">${ic('talk')}</span><span><b>${esc(L.dialog.title || L.title)}</b><small>${L.dialog.lines.length} реплик · ${esc(L.mod)}</small></span><span></span></a>`).join('')}</div>
-    <p class="sub" style="margin-top:14px">Больше тем (кафе, путешествие, врач, работа) — в следующем обновлении.</p>`;
+  const ds = LESSONS.filter(L => L.dialog), SD = window.DIALOGS || [];
+  if (id) { const S = SD.find(x => x.id === id);
+    if (S) { if (TK.id !== id) TK = {id, role: 'Vi'}; return `<p class="sub" style="margin:0"><a href="#talk">← Диалоги</a> · ${esc(S.lvl)}</p>${head(S.title, esc(S.sit || ''))}${dialogHtml(S, TK.role)}
+      ${S.phrases?.length ? `<h3>Ключевые фразы</h3>${exPairs(S.phrases)}<div class="row"><button class="ghost" data-phrases="${esc(id)}">Добавить фразы в мой словарь</button></div>` : ''}`; }
+    const L = LESSONS.find(x => x.id === id); if (!L) return head('Диалог не найден'); if (TK.id !== id) TK = {id, role: ''};
+    return `<p class="sub" style="margin:0"><a href="#talk">← Диалоги</a></p>${head(L.dialog.title || L.title, `Из урока «${esc(L.title)}»`)}${dialogHtml(L.dialog, TK.role || '')}`; }
+  const row = (h, t, s) => `<a class="les" href="#talk/${h}"><span class="n">${ic('talk')}</span><span><b>${esc(t)}</b><small>${s}</small></span><span></span></a>`;
+  const lv = [...new Set(SD.map(d => d.lvl))];
+  return head('Диалоги', 'Ролевая игра: вы — «Vi». Реплики собеседника озвучиваются, ваши скрыты — скажите их вслух и нажмите, чтобы проверить. Вдвоём с братом каждый берёт свою роль.') +
+    lv.map(l => `<h2>Ситуации ${esc(l)}</h2><div class="wl">${SD.filter(d => d.lvl === l).map(d => row(d.id, d.title, `${esc(d.sit || '')} · ${d.lines.length} реплик`)).join('')}</div>`).join('') +
+    `<h2>Диалоги из уроков</h2><div class="wl">${ds.map(L => row(L.id, L.dialog.title || L.title, `${L.dialog.lines.length} реплик · ${esc(L.mod)}`)).join('')}</div>`;
 };
-const TK = {role: ''};
+let TK = {role: ''};
+
+/* ---------- чтение ---------- */
+V.read = id => {
+  const R = window.READING || [], p = P(); p.reading = p.reading || {};
+  if (!id) { const lv = [...new Set(R.map(r => r.lvl))];
+    return head('Чтение', 'Короткие тексты по уровням. Нажмите на любое слово — увидите перевод и сможете отправить его в тренажёр. После текста — вопросы на понимание.') +
+      (R.length ? lv.map(l => `<h2>Уровень ${esc(l)}</h2><div class="wl">${R.filter(r => r.lvl === l).map((r, i) => { const s = p.reading[r.id];
+        return `<a class="les ${s?.done ? 'done' : ''}" href="#read/${r.id}"><span class="n">${s?.done ? '✓' : ic('read')}</span><span><b>${esc(r.title)}</b><small>${esc(r.ru || '')} · ${r.text.split(/\s+/).length} слов</small></span><span>${s?.best != null ? `<span class="badge g">${s.best}%</span>` : ''}</span></a>`; }).join('')}</div>`).join('') : '<div class="empty">Тексты не загрузились.</div>'); }
+  const r = R.find(x => x.id === id); if (!r) return head('Текст не найден');
+  const words = s => esc(s).replace(/[A-Za-zĈĜĤĴŜŬĉĝĥĵŝŭ]+/g, w => `<span class="tw" data-tw="${w}">${w}</span>`);
+  return `<p class="sub" style="margin:0"><a href="#read">← Чтение</a> · ${esc(r.lvl)}</p>${head(r.title, esc(r.ru || ''))}
+    <div class="row" style="margin-bottom:12px"><button class="ghost sm" data-readaloud>${ic('sound')} Прослушать</button><button class="ghost sm" data-showgloss>Словарик текста</button></div>
+    <div id="gloss" style="display:none">${exPairs(r.gloss || [])}<div class="row"><button class="ghost sm" data-glossadd="${esc(id)}">Учить все слова словарика</button></div></div>
+    <div class="card reading" style="font-size:19px;line-height:1.75">${r.text.split(/\n\n+/).map(par => `<p style="margin:0 0 14px">${words(par)}</p>`).join('')}</div>
+    <div id="twpop"></div>
+    ${r.q?.length ? `<div class="card" style="margin-top:14px;text-align:center"><b>Поняли текст?</b><p class="sub">${r.q.length} вопросов</p><button class="pri" data-readquiz="${esc(id)}">Ответить на вопросы</button></div>` : ''}`;
+};
+function twPopup(tok) {
+  const r = (window.READING || []).find(x => location.hash === '#read/' + x.id), f = lookup(tok, r?.gloss), c = f && card(f.k), inVoc = f && W(f.k);
+  $('#twpop').innerHTML = `<div class="card" style="margin-top:12px;box-shadow:0 8px 30px rgba(0,0,0,.25)">
+    <div class="row"><b style="font-size:20px">${esc(tok)}</b>${sayBtn(tok)}${f && normEo(f.eo) !== normEo(tok) ? `<span class="sub" style="margin:0">→ ${esc(f.eo)}</span>` : ''}<span class="sp"></span><button class="ghost sm" data-twclose>✕</button></div>
+    ${f ? `<p style="margin:6px 0">${esc(f.ru)}</p>${inVoc ? (c ? stBadge(c) : `<button class="sm" data-learn="${esc(f.k)}">Учить</button>`) : ''}` : '<p class="sub" style="margin:6px 0">Нет в словаре приложения. Попробуйте разобрать слово на корень и аффиксы.</p>'}</div>`;
+}
 
 /* ---------- произношение ---------- */
 const ABC = [['A a', 'а', 'akvo'], ['B b', 'б', 'bona'], ['C c', 'ц', 'celo'], ['Ĉ ĉ', 'ч', 'ĉokolado'], ['D d', 'д', 'domo'], ['E e', 'э', 'esti'], ['F f', 'ф', 'fiŝo'], ['G g', 'г (всегда твёрдое)', 'granda'], ['Ĝ ĝ', 'дж', 'ĝardeno'],
